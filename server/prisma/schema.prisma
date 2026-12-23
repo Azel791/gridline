@@ -1,0 +1,125 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Users {
+  id Int @id @default(autoincrement())
+  /// NULL for business owners
+  owner_id Int? @map("owner_id")
+  fname String
+  lname String
+  username String @unique
+  email String? @unique
+  /// owner or staff
+  role String
+  password_hash String @map("password_hash")
+  created_at DateTime @map("created_at")
+  updated_at DateTime @updatedAt @map("updated_at")
+  deleted_at DateTime? @map("deleted_at")
+
+  branches Branches[]
+  schedules Schedules[]
+  unavailabilities Unavailabilities[]
+  ratingsRater Ratings[] @relation("Ratings_rater_id")
+  ratingsRated Ratings[] @relation("Ratings_rated_id")
+  auditLog AuditLog[]
+
+  @@index([owner_id])
+  @@map("users")
+}
+
+model Branches {
+  id Int @id @default(autoincrement())
+  owner_id Int @map("owner_id")
+  branch_name String @map("branch_name")
+  max_staff_amount String @map("max_staff_amount")
+  created_at DateTime @map("created_at")
+  updated_at DateTime @updatedAt @map("updated_at")
+  deleted_at DateTime? @map("deleted_at")
+
+  users Users @relation(fields: [owner_id], references: [id])
+  schedules Schedules[]
+
+  @@unique([owner_id, branch_name])
+  @@map("branches")
+}
+
+model Schedules {
+  id Int @id @default(autoincrement())
+  user_id Int @map("user_id")
+  branch_id Int @map("branch_id")
+  scheduled_date DateTime @map("scheduled_date")
+  start_time DateTime @map("start_time")
+  end_time DateTime @map("end_time")
+  approved Boolean? @default(false)
+  created_at DateTime @map("created_at")
+  updated_at DateTime @updatedAt @map("updated_at")
+  deleted_at DateTime? @map("deleted_at")
+
+  users Users @relation(fields: [user_id], references: [id])
+  branches Branches @relation(fields: [branch_id], references: [id])
+
+  @@index([user_id, scheduled_date])
+  @@map("schedules")
+}
+
+model Unavailabilities {
+  id Int @id @default(autoincrement())
+  user_id Int @map("user_id")
+  unavailable_date DateTime @map("unavailable_date")
+  reason String?
+  approved Boolean? @default(false)
+  created_at DateTime @map("created_at")
+  updated_at DateTime @updatedAt @map("updated_at")
+  deleted_at DateTime? @map("deleted_at")
+
+  users Users @relation(fields: [user_id], references: [id])
+
+  @@unique([user_id, unavailable_date])
+  @@map("unavailabilities")
+}
+
+model Ratings {
+  id Int @id @default(autoincrement())
+  rater_id Int @map("rater_id")
+  rated_id Int @map("rated_id")
+  level Int?
+  comment String?
+  created_at DateTime @map("created_at")
+  updated_at DateTime @updatedAt @map("updated_at")
+  deleted_at DateTime? @map("deleted_at")
+
+  rater Users @relation("Ratings_rater_id", fields: [rater_id], references: [id])
+  rated Users @relation("Ratings_rated_id", fields: [rated_id], references: [id])
+
+  @@unique([rater_id, rated_id])
+  @@map("ratings")
+}
+
+model AuditLog {
+  id Int @id @default(autoincrement())
+  user_id Int @map("user_id")
+  actor String
+  action String
+  target String
+  created_at DateTime @map("created_at")
+  deleted_at DateTime? @map("deleted_at")
+
+  users Users @relation(fields: [user_id], references: [id])
+
+  @@index([user_id, actor, action])
+  @@map("audit_log")
+}
+
